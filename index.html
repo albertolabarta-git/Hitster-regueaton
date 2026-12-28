@@ -142,7 +142,19 @@
     <div class="logo">Perreo <b>Timeline</b></div>
     <div class="tag">🔥 ¿De qué año es este temazo?</div>
   </div>
+  <button class="sm sec hide" id="btn-menu" style="font-size:20px;padding:8px 14px">⏸</button>
 </header>
+<div id="menu" class="hide" style="position:fixed;inset:0;z-index:40;background:rgba(10,4,20,.75);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px">
+  <div class="card" style="width:100%;max-width:420px">
+    <h2 style="justify-content:center">⏸ Partida en pausa</h2>
+    <button class="pri" id="m-cont">Continuar</button>
+    <button class="yel" id="m-restart">↺ Reiniciar partida</button>
+    <p class="mut center" style="margin-top:0">Mismos jugadores y ajustes, marcador a cero y canciones nuevas.</p>
+    <button class="sec" id="m-exit">Volver al menú</button>
+    <p class="mut center" style="margin-top:0">La partida se guarda y puedes continuarla desde el menú.</p>
+    <button class="sec" id="m-end" style="color:var(--bad)">Terminar partida</button>
+  </div>
+</div>
 
 <!-- ============ CONFIGURACIÓN ============ -->
 <section id="scr-setup">
@@ -193,7 +205,7 @@
     <details>
       <summary>Ajustes de sonido y puntos</summary>
       <div class="row">
-        <div><label>Duración (s)</label><input id="dur" type="number" inputmode="numeric" value="30"></div>
+        <div><label>Duración (s)</label><input id="dur" type="number" inputmode="numeric" value="20"></div>
         <div><label>Empezar en (s)</label><input id="offset" type="number" inputmode="numeric" value="40"></div>
       </div>
       <p class="mut">"Empezar en" salta la intro para que suene el estribillo.</p>
@@ -203,7 +215,7 @@
         <div><label>A 2 años</label><input id="p2" type="number" inputmode="numeric" value="1"></div>
       </div>
       <div class="row">
-        <div><label>Artista</label><input id="pA" type="number" inputmode="numeric" value="1"></div>
+        <div><label>Artista</label><input id="pA" type="number" inputmode="numeric" value="2"></div>
         <div><label>Feat</label><input id="pF" type="number" inputmode="numeric" value="1"></div>
       </div>
     </details>
@@ -265,7 +277,7 @@
         <circle class="fg" id="ringfg" cx="120" cy="120" r="112"/>
       </svg>
       <div class="vinyl" id="vinyl"></div>
-      <div class="cd"><span id="cd">30</span></div>
+      <div class="cd"><span id="cd">20</span></div>
     </div>
     <div class="eq" id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div id="play-msg"></div>
@@ -469,7 +481,7 @@ const LS = {
   del(k){ try{ localStorage.removeItem('pt_'+k); }catch(e){} }
 };
 const SCREENS = ['setup','songs','play','handoff','guess','reveal','score'];
-function show(s){ SCREENS.forEach(x => $('scr-'+x).classList.toggle('hide', x!==s)); window.scrollTo(0,0); }
+function show(s){ SCREENS.forEach(x => $('scr-'+x).classList.toggle('hide', x!==s)); $('btn-menu').classList.toggle('hide', s==='setup' || s==='songs'); window.scrollTo(0,0); }
 function msg(el, text, ok){ $(el).innerHTML = text ? `<div class="msg ${ok?'ok':''}">${text}</div>` : ''; }
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
@@ -653,13 +665,16 @@ let game = LS.get('game', null);
 if(game && (game.cur==null || typeof game.cur!=='object' || !Array.isArray(game.deck) || typeof game.deck[0]==='number')) game = null;
 let players = LS.get('players', []);
 const CFG_IDS = ['target','maxRounds','yMin','yMax','dur','offset','pE','p1','p2','pA','pF'];
-const CFG_DEF = {target:30,maxRounds:20,yMin:2005,yMax:2025,dur:30,offset:40,pE:3,p1:2,p2:1,pA:1,pF:1};
+const CFG_DEF = {target:30,maxRounds:20,yMin:2005,yMax:2025,dur:20,offset:40,pE:3,p1:2,p2:1,pA:2,pF:1};
 function readCfg(){
   const c = {}; CFG_IDS.forEach(k => { const v = $(k).value; c[k] = v==='' || isNaN(+v) ? CFG_DEF[k] : +v; });
   return c;
 }
 function saveCfg(){ LS.set('cfg', readCfg()); }
-function loadCfg(){ const c = LS.get('cfg', null); if(c) CFG_IDS.forEach(k => { if(c[k]!=null) $(k).value = c[k]; }); }
+function loadCfg(){ const c = LS.get('cfg', null);
+  if(c && LS.get('cfgv',1)<2){ c.dur = 20; c.pA = 2; LS.set('cfg', c); }
+  LS.set('cfgv', 2);
+  if(c) CFG_IDS.forEach(k => { if(c[k]!=null) $(k).value = c[k]; }); }
 function save(){ LS.set('game', game); }
 const P = k => game.cfg[k]==null ? CFG_DEF[k] : game.cfg[k];
 
@@ -881,6 +896,13 @@ $('btn-full').onclick = () => { clearInterval(timer); playSong(game.cur, true).c
 $('btn-next').onclick = commitRound;
 $('btn-cont').onclick = nextRound;
 $('btn-end').onclick = () => { stopPlay(); game = null; LS.del('game'); $('btn-resume').classList.add('hide'); show('setup'); };
+// menú de pausa
+const closeMenu = () => $('menu').classList.add('hide');
+$('btn-menu').onclick = () => { stopPlay(); $('menu').classList.remove('hide'); };
+$('m-cont').onclick = closeMenu;
+$('m-restart').onclick = () => { closeMenu(); game = null; LS.del('game'); startGame(); if(!game) show('setup'); };
+$('m-exit').onclick = () => { closeMenu(); save(); if(game && !game.done) $('btn-resume').classList.remove('hide'); show('setup'); };
+$('m-end').onclick = () => { closeMenu(); game = null; LS.del('game'); $('btn-resume').classList.add('hide'); show('setup'); };
 // evita el zoom por doble toque en iOS
 let lastTouch = 0;
 document.addEventListener('touchend', e => { const n = Date.now(); if(n-lastTouch < 350 && !e.target.closest('input,textarea,select')) e.preventDefault(); lastTouch = n; }, {passive:false});
