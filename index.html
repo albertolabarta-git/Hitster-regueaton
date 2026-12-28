@@ -112,7 +112,7 @@
   .d0{background:var(--ok)}.d1{background:var(--yel)}.d2{background:var(--org)}.dx{background:#6d5a8f;color:#fff}
   .pts{font-weight:900;font-size:24px;min-width:46px;text-align:right}
   .tg{display:flex;gap:6px;margin-top:6px}
-  .tg button{width:auto;padding:5px 10px;font-size:12px;margin:0;border-radius:10px;background:rgba(255,255,255,.08)}
+  .tg button{width:auto;white-space:nowrap;padding:5px 10px;font-size:12px;margin:0;border-radius:10px;background:rgba(255,255,255,.08)}
   .tg button.on{background:var(--ok);color:#06281a}
   .confetti{position:fixed;top:-20px;width:10px;height:14px;z-index:50;pointer-events:none;animation:fall linear forwards}
   @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
@@ -125,9 +125,11 @@
   .winner{font-size:44px;text-align:center;margin:6px 0}
 
   /* canciones */
-  .song{display:grid;grid-template-columns:74px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+  .song{display:grid;grid-template-columns:70px 1fr auto auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
   .song input{padding:8px;font-size:16px;text-align:center;font-weight:800}
   .song .st{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .song .src{font-size:11px;color:var(--cyan);margin-top:2px}
+  .song button.on{background:var(--pink)}
   .song .sa{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .song.warn input{outline:2px solid var(--org)}
   .stat{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
@@ -186,10 +188,9 @@
 
   <div class="card">
     <h2>💿 Canciones</h2>
-    <label class="check"><input type="checkbox" id="useBuiltin"><span>Lista incluida (<span id="nBuiltin"></span>)</span></label>
-    <label class="check"><input type="checkbox" id="useMine"><span>Mis canciones (<span id="nMine"></span>)</span></label>
+    <div id="srcList"></div>
     <div id="pool" class="mut"></div>
-    <button class="sec" id="btn-songs">Gestionar canciones / importar listas</button>
+    <button class="sec" id="btn-songs">Gestionar canciones</button>
   </div>
 
   <div class="card">
@@ -215,7 +216,8 @@
         <div><label>A 2 años</label><input id="p2" type="number" inputmode="numeric" value="1"></div>
       </div>
       <div class="row">
-        <div><label>Artista</label><input id="pA" type="number" inputmode="numeric" value="2"></div>
+        <div><label>Canción</label><input id="pT" type="number" inputmode="numeric" value="2"></div>
+        <div><label>Artista</label><input id="pA" type="number" inputmode="numeric" value="1"></div>
         <div><label>Feat</label><input id="pF" type="number" inputmode="numeric" value="1"></div>
       </div>
     </details>
@@ -234,6 +236,7 @@
     <p class="mut">Pega el enlace de una lista (Compartir → Copiar enlace). Las listas creadas por Spotify no se pueden leer: duplícala antes en tu cuenta.</p>
     <input id="plUrl" placeholder="https://open.spotify.com/playlist/..." autocomplete="off">
     <button class="pri" id="btn-import">Importar</button>
+    <button class="yel" id="btn-preset">Importar mis 3 listas guardadas</button>
     <div id="imp-msg"></div>
     <p class="mut">⚠️ El año importado es el del álbum en Spotify, que a veces es el de un recopilatorio. Los marcados en naranja vienen de recopilatorios: revísalos.</p>
   </div>
@@ -249,9 +252,14 @@
   </div>
 
   <div class="card">
-    <h2>📝 Mis canciones</h2>
+    <h2>📝 Biblioteca</h2>
     <div class="stat" id="mine-stat"></div>
-    <input id="filter" placeholder="Buscar..." autocomplete="off">
+    <div class="row">
+      <select id="srcFilter"></select>
+    </div>
+    <input id="filter" placeholder="Buscar título o artista..." autocomplete="off" style="margin-top:8px">
+    <p class="mut">Toca ▶ para escucharla, el año para corregirlo y ✕ para quitarla.</p>
+    <div id="songs-msg"></div>
     <div id="mine-list"></div>
     <div class="row" style="margin-top:12px">
       <button class="sec" id="btn-copy">Copiar lista</button>
@@ -259,10 +267,10 @@
     </div>
     <div id="paste-box" class="hide">
       <textarea id="pasteTxt" placeholder='Pega aquí una lista en formato JSON'></textarea>
-      <button class="pri" id="btn-loadpaste">Cargar (sustituye la lista)</button>
+      <button class="pri" id="btn-loadpaste">Cargar (sustituye toda la biblioteca)</button>
     </div>
-    <button class="sec" id="btn-clear" style="color:var(--bad)">Borrar todas mis canciones</button>
-    <div id="songs-msg"></div>
+    <button class="sec" id="btn-restore">Recuperar la lista incluida</button>
+    <button class="sec" id="btn-clear" style="color:var(--bad)">Borrar las canciones mostradas</button>
   </div>
 </section>
 
@@ -310,6 +318,8 @@
     <div class="steps">
       <button id="g-m5">−5</button><button id="g-m1">−1</button><button id="g-p1">+1</button><button id="g-p5">+5</button>
     </div>
+    <label>Canción (opcional)</label>
+    <input id="g-tit" placeholder="Nombre de la canción" autocomplete="off" autocorrect="off" spellcheck="false">
     <label>Artista (opcional)</label>
     <input id="g-art" placeholder="Artista principal" autocomplete="off" autocorrect="off" spellcheck="false">
     <label id="g-feat-l">Feat (opcional)</label>
@@ -326,7 +336,7 @@
     <div class="rart" id="r-artist"></div>
   </div>
   <div class="card">
-    <div class="mut">Toca Artista/Feat para corregir si hace falta</div>
+    <div class="mut">Toca Canción/Artista/Feat para corregir si hace falta</div>
     <div id="r-list"></div>
   </div>
   <div id="rev-msg"></div>
@@ -570,11 +580,12 @@ async function findUri(song){
   cache[key] = best.uri; LS.set('uris', cache);
   return best.uri;
 }
-async function playSong(song, fromStart){
+async function playSong(song, fromStart, offsetS){
   const dev = LS.get('deviceId', null);
   const uri = await findUri(song);
   if(!uri) throw new Error('No encuentro esta canción en Spotify. Pulsa Saltar.');
-  const pos = fromStart ? 0 : Math.max(0, (+game.cfg.offset||0)*1000);
+  const off = offsetS!=null ? offsetS : (game ? game.cfg.offset : 0);
+  const pos = fromStart ? 0 : Math.max(0, (+off||0)*1000);
   try{ await api('PUT', '/me/player/play' + (dev ? '?device_id='+encodeURIComponent(dev) : ''), {uris:[uri], position_ms:pos}); }
   catch(e){
     if(e.status===404) throw new Error('Spotify no encuentra el móvil. Abre la app de Spotify, pon y pausa cualquier canción, y vuelve a intentarlo.');
@@ -585,77 +596,121 @@ async function playSong(song, fromStart){
 async function pause(){ try{ await api('PUT','/me/player/pause'); }catch(e){} }
 
 /* ============================ CANCIONES ============================ */
-let mine = LS.get('mine', []);
-function saveMine(){ LS.set('mine', mine); renderCounts(); }
+const PRESET = ['0X1ZraHn4xlPchQ0fJP2qg','08WaUn8h5Y77BTsZLnHkq3','2inwrIllikpp37wAhqgSdf'];
+const BASE = 'Lista incluida';
+let lib = LS.get('lib', null);
+if(!lib){
+  lib = SONGS.map(s => ({...s, src:BASE}));
+  (LS.get('mine', []) || []).forEach(s => lib.push({...s, src:s.src || 'Importadas'}));
+  LS.set('lib', lib);
+}
+let srcOff = LS.get('srcOff', {});
+const dedupeKey = s => norm(s.t)+'|'+norm(s.a);
+function saveLib(){ LS.set('lib', lib); renderCounts(); }
+function sources(){ const m = {}; lib.forEach(s => m[s.src] = (m[s.src]||0)+1); return m; }
 function parsePlaylistId(s){
   s = s.trim();
   let m = s.match(/playlist[\/:]([A-Za-z0-9]{10,})/); if(m) return m[1];
   if(/^[A-Za-z0-9]{10,}$/.test(s)) return s;
   return null;
 }
-function trackToSong(tr){
+function trackToSong(tr, src){
   const y = parseInt(String((tr.album && tr.album.release_date) || '').slice(0,4), 10);
   const arts = (tr.artists||[]).map(a => a.name);
-  const s = {t:tr.name, a:arts[0]||'?', y: isNaN(y) ? 2015 : y, u:tr.uri};
+  const s = {t:tr.name, a:arts[0]||'?', y: isNaN(y) ? 2015 : y, u:tr.uri, src};
   if(arts.length>1) s.f = arts.slice(1).join(', ');
   if(tr.album && tr.album.album_type==='compilation') s.chk = true;
   return s;
 }
-async function importPlaylist(){
+async function fetchPlaylist(id){
+  let name = 'Lista ' + id.slice(0,5);
+  try{ const j = await api('GET', `/playlists/${id}?fields=name`); if(j && j.name) name = j.name; }catch(e){ if(e.status===403||e.status===401) throw e; }
+  let next = `/playlists/${id}/items?limit=50`, first = true, songs = [];
+  while(next){
+    let j;
+    try{ j = await api('GET', next); }
+    catch(e){ if(first && (e.status===404 || e.status===400)){ next = `/playlists/${id}/tracks?limit=50`; first = false; continue; } throw e; }
+    first = false;
+    (j.items||[]).forEach(it => { const tr = it.track || it.item; if(tr && tr.type==='track' && !tr.is_local && tr.uri) songs.push(trackToSong(tr, name)); });
+    next = j.next || null;
+  }
+  return {name, songs};
+}
+function addSongs(songs){
+  // evita repetidas dentro de la misma lista; si la canción ya está en la lista incluida, copia su año (revisado)
+  const have = new Set(lib.map(s => s.src+'#'+dedupeKey(s))), base = {};
+  lib.forEach(s => { if(s.src===BASE) base[dedupeKey(s)] = s.y; });
+  let added = 0;
+  songs.forEach(s => { const k = dedupeKey(s);
+    if(base[k]!=null && s.src!==BASE){ s.y = base[k]; delete s.chk; }
+    if(!have.has(s.src+'#'+k)){ lib.push(s); have.add(s.src+'#'+k); added++; } });
+  return added;
+}
+async function importIds(ids){
+  if(!tok){ msg('imp-msg','Conecta Spotify primero.'); return; }
+  $('btn-import').disabled = $('btn-preset').disabled = true;
+  const lines = [];
+  for(const id of ids){
+    msg('imp-msg', 'Importando… ' + lines.join('<br>'), true);
+    try{
+      const {name, songs} = await fetchPlaylist(id);
+      const added = addSongs(songs);
+      srcOff[name] = false;
+      lines.push(`✅ ${esc(name)}: ${added} nuevas (${songs.length-added} repetidas)`);
+    }catch(e){
+      lines.push((e.status===403||e.status===401) ? '❌ Una lista no se puede leer: si es de Spotify, duplícala en tu cuenta; si no, pulsa Reconectar en la configuración.' : '❌ Error: '+esc(e.message));
+    }
+  }
+  LS.set('srcOff', srcOff); saveLib(); renderLib();
+  msg('imp-msg', lines.join('<br>') + '<br>Revisa los años marcados en naranja.', true);
+  $('btn-import').disabled = $('btn-preset').disabled = false;
+}
+function importPlaylist(){
   const id = parsePlaylistId($('plUrl').value);
   if(!id){ msg('imp-msg','No reconozco el enlace. Debe ser de una lista de Spotify.'); return; }
-  if(!tok){ msg('imp-msg','Conecta Spotify primero.'); return; }
-  $('btn-import').disabled = true; msg('imp-msg','Importando…', true);
-  try{
-    let next = `/playlists/${id}/items?limit=50`, first = true, songs = [];
-    while(next){
-      let j;
-      try{ j = await api('GET', next); }
-      catch(e){
-        if(first && (e.status===404 || e.status===400)){ next = `/playlists/${id}/tracks?limit=50`; first = false; continue; }
-        throw e;
-      }
-      first = false;
-      (j.items||[]).forEach(it => { const tr = it.track || it.item; if(tr && tr.type==='track' && !tr.is_local && tr.uri) songs.push(trackToSong(tr)); });
-      next = j.next || null;
-    }
-    const have = new Set(mine.map(keyOf)); let added = 0;
-    songs.forEach(s => { if(!have.has(keyOf(s))){ mine.push(s); have.add(keyOf(s)); added++; } });
-    saveMine(); renderMine();
-    $('useMine').checked = true; LS.set('useMine', true);
-    msg('imp-msg', `✅ ${added} canciones nuevas (${songs.length-added} ya estaban). Revisa los años en "Mis canciones".`, true);
-    $('plUrl').value = '';
-  }catch(e){
-    if(e.status===403 || e.status===401) msg('imp-msg','Spotify no deja leer esta lista. Si es de Spotify (no de un usuario), duplícala en tu cuenta. Si es tuya, pulsa "Reconectar" en la configuración y acepta los permisos.');
-    else msg('imp-msg','Error al importar: '+esc(e.message));
-  }
-  $('btn-import').disabled = false;
+  $('plUrl').value = '';
+  importIds([id]);
 }
-function renderMine(){
-  const f = norm($('filter').value);
-  const rows = mine.map((s,i)=>({s,i})).filter(o => !f || norm(o.s.t+o.s.a+(o.s.f||'')).includes(f));
-  rows.sort((a,b) => a.s.y-b.s.y || a.s.t.localeCompare(b.s.t));
-  $('mine-list').innerHTML = rows.length ? rows.map(({s,i}) => `
+function visibleSongs(){
+  const f = norm($('filter').value), src = $('srcFilter').value;
+  return lib.map((s,i)=>({s,i})).filter(o => (!src || o.s.src===src) && (!f || norm(o.s.t+o.s.a+(o.s.f||'')).includes(f)));
+}
+let previewing = null;
+function renderLib(){
+  const sel = $('srcFilter'), cur = sel.value, srcs = sources();
+  sel.innerHTML = `<option value="">Todas las listas (${lib.length})</option>` + Object.keys(srcs).map(k => `<option value="${esc(k)}">${esc(k)} (${srcs[k]})</option>`).join('');
+  if(cur && srcs[cur]) sel.value = cur;
+  const rows = visibleSongs().sort((a,b) => a.s.y-b.s.y || a.s.t.localeCompare(b.s.t));
+  $('mine-list').innerHTML = rows.length ? rows.slice(0,400).map(({s,i}) => `
     <div class="song ${s.chk?'warn':''}">
       <input type="number" inputmode="numeric" value="${s.y}" data-yi="${i}">
-      <div style="min-width:0"><div class="st">${esc(s.t)}</div><div class="sa">${esc(s.a)}${s.f?' · feat. '+esc(s.f):''}</div></div>
+      <div style="min-width:0"><div class="st">${esc(s.t)}</div><div class="sa">${esc(s.a)}${s.f?' · feat. '+esc(s.f):''}</div><div class="src">${esc(s.src)}</div></div>
+      <button class="sm sec ${previewing===i?'on':''}" data-pi="${i}">${previewing===i?'⏹':'▶'}</button>
       <button class="sm sec" data-di="${i}">✕</button>
-    </div>`).join('') : '<p class="mut">Aún no tienes canciones propias. Importa una lista o añádelas a mano.</p>';
-  const byY = {}; mine.forEach(s => byY[s.y] = (byY[s.y]||0)+1);
-  const warn = mine.filter(s=>s.chk).length;
-  $('mine-stat').innerHTML = `<span>${mine.length} canciones</span>` + (warn?`<span style="color:var(--org)">${warn} por revisar</span>`:'') +
+    </div>`).join('') + (rows.length>400?`<p class="mut">Mostrando 400 de ${rows.length}. Usa el buscador.</p>`:'')
+    : '<p class="mut">No hay canciones aquí.</p>';
+  const vis = rows.map(r=>r.s), byY = {}; vis.forEach(s => byY[s.y] = (byY[s.y]||0)+1);
+  const warn = vis.filter(s=>s.chk).length;
+  $('mine-stat').innerHTML = `<span>${vis.length} canciones</span>` + (warn?`<span style="color:var(--org)">${warn} por revisar</span>`:'') +
     Object.keys(byY).sort().map(y => `<span>${y}: ${byY[y]}</span>`).join('');
 }
+async function preview(i){
+  msg('songs-msg','');
+  if(previewing===i){ previewing = null; pause(); renderLib(); return; }
+  if(!tok){ msg('songs-msg','Conecta Spotify para escuchar.'); return; }
+  previewing = i; renderLib();
+  try{ await playSong(lib[i], false, readCfg().offset); }
+  catch(e){ previewing = null; renderLib(); msg('songs-msg', esc(e.message)); }
+}
 function renderCounts(){
-  $('nBuiltin').textContent = SONGS.length; $('nMine').textContent = mine.length;
+  const srcs = sources();
+  $('srcList').innerHTML = Object.keys(srcs).map(k => `<label class="check"><input type="checkbox" data-src="${esc(k)}" ${srcOff[k]?'':'checked'}><span>${esc(k)} (${srcs[k]})</span></label>`).join('')
+    || '<p class="mut">Biblioteca vacía.</p>';
   renderPool();
 }
 function buildPool(c){
-  const src = [];
-  if($('useBuiltin').checked) src.push(...SONGS);
-  if($('useMine').checked) src.push(...mine);
   const seen = new Set(), out = [];
-  src.forEach(s => { const k = norm(s.t)+'|'+norm(s.a); if(!seen.has(k) && s.y>=c.yMin && s.y<=c.yMax){ seen.add(k); out.push(s); } });
+  lib.forEach(s => { const k = dedupeKey(s); if(!srcOff[s.src] && !seen.has(k) && s.y>=c.yMin && s.y<=c.yMax){ seen.add(k); out.push(s); } });
   return out;
 }
 function renderPool(){ const n = buildPool(readCfg()).length; $('pool').textContent = `${n} canciones en juego con el rango de años elegido.`; }
@@ -664,8 +719,8 @@ function renderPool(){ const n = buildPool(readCfg()).length; $('pool').textCont
 let game = LS.get('game', null);
 if(game && (game.cur==null || typeof game.cur!=='object' || !Array.isArray(game.deck) || typeof game.deck[0]==='number')) game = null;
 let players = LS.get('players', []);
-const CFG_IDS = ['target','maxRounds','yMin','yMax','dur','offset','pE','p1','p2','pA','pF'];
-const CFG_DEF = {target:30,maxRounds:20,yMin:2005,yMax:2025,dur:20,offset:40,pE:3,p1:2,p2:1,pA:2,pF:1};
+const CFG_IDS = ['target','maxRounds','yMin','yMax','dur','offset','pE','p1','p2','pT','pA','pF'];
+const CFG_DEF = {target:30,maxRounds:20,yMin:2005,yMax:2025,dur:20,offset:40,pE:3,p1:2,p2:1,pT:2,pA:1,pF:1};
 function readCfg(){
   const c = {}; CFG_IDS.forEach(k => { const v = $(k).value; c[k] = v==='' || isNaN(+v) ? CFG_DEF[k] : +v; });
   return c;
@@ -673,7 +728,8 @@ function readCfg(){
 function saveCfg(){ LS.set('cfg', readCfg()); }
 function loadCfg(){ const c = LS.get('cfg', null);
   if(c && LS.get('cfgv',1)<2){ c.dur = 20; c.pA = 2; LS.set('cfg', c); }
-  LS.set('cfgv', 2);
+  if(c && LS.get('cfgv',1)<3){ c.pA = 1; c.pT = 2; LS.set('cfg', c); }
+  LS.set('cfgv', 3);
   if(c) CFG_IDS.forEach(k => { if(c[k]!=null) $(k).value = c[k]; }); }
 function save(){ LS.set('game', game); }
 const P = k => game.cfg[k]==null ? CFG_DEF[k] : game.cfg[k];
@@ -747,20 +803,27 @@ function goGuess(){
   r.min = c.yMin; r.max = c.yMax;
   setYear(Math.round((c.yMin+c.yMax)/2));
   $('g-name').textContent = 'Apuesta de ' + game.players[game.gi];
-  $('g-art').value = ''; $('g-feat').value = '';
+  $('g-tit').value = ''; $('g-art').value = ''; $('g-feat').value = '';
   const hasF = !!game.cur.f; $('g-feat').classList.toggle('hide', !hasF); $('g-feat-l').classList.toggle('hide', !hasF);
   show('guess');
 }
 function setYear(y){ const c = game.cfg; gYear = Math.min(c.yMax, Math.max(c.yMin, y)); $('g-year').textContent = gYear; $('g-range').value = gYear; }
 function confirmGuess(){
-  game.guesses[game.gi] = {y:gYear, art:$('g-art').value.trim(), feat:$('g-feat').value.trim(), bA:false, bF:false};
+  game.guesses[game.gi] = {y:gYear, tit:$('g-tit').value.trim(), art:$('g-art').value.trim(), feat:$('g-feat').value.trim(), bT:false, bA:false, bF:false};
   game.gi++; save(); vib(30);
   goHandoff();
 }
 
 /* --- revelar y puntuar --- */
 function basePts(g, real){ const d = Math.abs(g-real); return d===0?P('pE') : d===1?P('p1') : d===2?P('p2') : 0; }
-function roundPts(g, s){ return basePts(g.y, s.y) + (g.bA?P('pA'):0) + (g.bF?P('pF'):0); }
+function roundPts(g, s){ return basePts(g.y, s.y) + (g.bT?P('pT'):0) + (g.bA?P('pA'):0) + (g.bF?P('pF'):0); }
+const cleanTitle = t => String(t).split(' - ')[0].replace(/\s*[\(\[].*?[\)\]]/g,'').trim();
+function matchTitle(guess, title){
+  const g = norm(guess), n = norm(cleanTitle(title)) || norm(title);
+  if(g.length<2 || !n) return false;
+  if(g===n) return true;
+  return g.length>=4 && n.length>=4 && (n.includes(g) || g.includes(n));
+}
 function matches(guess, target){
   if(!guess || !target) return false;
   const g = norm(guess); if(g.length<3) return false;
@@ -768,7 +831,7 @@ function matches(guess, target){
 }
 function reveal(){
   const s = game.cur;
-  game.guesses.forEach(g => { g.bA = matches(g.art, s.a); g.bF = !!s.f && matches(g.feat, s.f); });
+  game.guesses.forEach(g => { g.bT = matchTitle(g.tit, s.t); g.bA = matches(g.art, s.a); g.bF = !!s.f && matches(g.feat, s.f); });
   save();
   $('r-title').textContent = s.t;
   $('r-artist').textContent = s.a + (s.f ? ' · feat. '+s.f : '');
@@ -785,12 +848,12 @@ function renderReveal(){
     const g = game.guesses[i], d = Math.abs(g.y-s.y), bp = basePts(g.y, s.y);
     const cls = d===0?'d0':d===1?'d1':d===2?'d2':'dx';
     const lab = d===0?'¡Exacto!':`A ${d} año${d>1?'s':''}`;
-    const said = [g.art && 'Dijo: '+esc(g.art), g.feat && 'feat '+esc(g.feat)].filter(Boolean).join(' · ');
+    const said = [g.tit && '«'+esc(g.tit)+'»', g.art && esc(g.art), g.feat && 'feat '+esc(g.feat)].filter(Boolean).join(' · ');
     return `<div class="res">
       ${avatar(p,i)}
       <div><div class="who">${esc(p)} · ${g.y}</div>
         <div class="det"><span class="badge ${cls}">${lab} +${bp}</span>${said}</div>
-        <div class="tg"><button data-t="bA" data-i="${i}" class="${g.bA?'on':''}">Artista +${P('pA')}</button>${s.f?`<button data-t="bF" data-i="${i}" class="${g.bF?'on':''}">Feat +${P('pF')}</button>`:''}</div>
+        <div class="tg"><button data-t="bT" data-i="${i}" class="${g.bT?'on':''}">Canción +${P('pT')}</button><button data-t="bA" data-i="${i}" class="${g.bA?'on':''}">Artista +${P('pA')}</button>${s.f?`<button data-t="bF" data-i="${i}" class="${g.bF?'on':''}">Feat +${P('pF')}</button>`:''}</div>
       </div>
       <div class="pts">+${roundPts(g,s)}</div></div>`;
   }).join('');
@@ -832,9 +895,6 @@ function confetti(){
 /* ============================ EVENTOS ============================ */
 $('redir').textContent = REDIRECT;
 $('clientId').value = LS.get('clientId','');
-$('useBuiltin').checked = LS.get('useBuiltin', true);
-$('useMine').checked = LS.get('useMine', true);
-['useBuiltin','useMine'].forEach(id => $(id).onchange = () => { LS.set(id, $(id).checked); renderPool(); });
 CFG_IDS.forEach(id => $(id).addEventListener('input', () => { renderPool(); saveCfg(); }));
 $('btn-login').onclick = login;
 $('btn-dev').onclick = loadDevices;
@@ -848,20 +908,28 @@ $('btn-resume').onclick = () => {
   else if(game.gi>0) goHandoff(); else showPlay();
 };
 // canciones
-$('btn-songs').onclick = () => { renderMine(); show('songs'); };
-$('btn-back1').onclick = () => { renderCounts(); show('setup'); };
+$('srcList').addEventListener('change', e => { const k = e.target.dataset.src; if(k!=null){ srcOff[k] = !e.target.checked; LS.set('srcOff', srcOff); renderPool(); } });
+$('btn-songs').onclick = () => { renderLib(); show('songs'); };
+$('btn-back1').onclick = () => { if(previewing!=null){ previewing = null; pause(); } renderCounts(); show('setup'); };
 $('btn-import').onclick = importPlaylist;
-$('filter').oninput = renderMine;
+$('btn-preset').onclick = () => importIds(PRESET);
+$('filter').oninput = renderLib;
+$('srcFilter').onchange = renderLib;
 $('btn-addsong').onclick = () => {
   const t = $('addT').value.trim(), a = $('addA').value.trim(), y = parseInt($('addY').value,10);
   if(!t || !a || isNaN(y)){ msg('songs-msg','Rellena título, artista y año.'); return; }
-  mine.push({t,a,y}); saveMine(); renderMine(); $('addT').value=''; $('addA').value=''; $('addY').value='';
+  lib.push({t,a,y,src:'Añadidas a mano'}); saveLib(); renderLib(); $('addT').value=''; $('addA').value=''; $('addY').value='';
   msg('songs-msg','Añadida ✅', true);
 };
-$('mine-list').addEventListener('change', e => { const i = e.target.dataset.yi; if(i!=null){ const y = parseInt(e.target.value,10); if(!isNaN(y)){ mine[i].y = y; delete mine[i].chk; saveMine(); renderMine(); } } });
-$('mine-list').addEventListener('click', e => { const b = e.target.closest('[data-di]'); if(b){ mine.splice(+b.dataset.di,1); saveMine(); renderMine(); } });
+$('mine-list').addEventListener('change', e => { const i = e.target.dataset.yi; if(i!=null){ const y = parseInt(e.target.value,10); if(!isNaN(y)){ lib[i].y = y; delete lib[i].chk; saveLib(); } } });
+$('mine-list').addEventListener('click', e => {
+  const d = e.target.closest('[data-di]'), pl = e.target.closest('[data-pi]');
+  if(pl){ preview(+pl.dataset.pi); return; }
+  if(d){ const i = +d.dataset.di; if(previewing===i){ previewing = null; pause(); } else if(previewing!=null && previewing>i) previewing--;
+    lib.splice(i,1); saveLib(); renderLib(); }
+});
 $('btn-copy').onclick = async () => {
-  const txt = JSON.stringify(mine.map(({t,a,f,y,u}) => ({t,a,f,y,u})));
+  const txt = JSON.stringify(visibleSongs().map(({s}) => ({t:s.t,a:s.a,f:s.f,y:s.y,u:s.u,src:s.src})));
   try{ await navigator.clipboard.writeText(txt); msg('songs-msg','Lista copiada. Puedes pegarla en un chat para revisar los años.', true); }
   catch(e){ $('paste-box').classList.remove('hide'); $('pasteTxt').value = txt; msg('songs-msg','Copia el texto del cuadro.', true); }
 };
@@ -870,14 +938,20 @@ $('btn-loadpaste').onclick = () => {
   try{
     const arr = JSON.parse($('pasteTxt').value);
     if(!Array.isArray(arr)) throw 0;
-    mine = arr.filter(s => s && s.t && s.a && !isNaN(+s.y)).map(s => ({t:String(s.t),a:String(s.a),f:s.f||undefined,y:+s.y,u:s.u||undefined}));
-    saveMine(); renderMine(); $('paste-box').classList.add('hide'); $('useMine').checked = true; LS.set('useMine', true);
-    msg('songs-msg', `${mine.length} canciones cargadas ✅`, true);
+    lib = arr.filter(s => s && s.t && s.a && !isNaN(+s.y)).map(s => ({t:String(s.t),a:String(s.a),f:s.f||undefined,y:+s.y,u:s.u||undefined,src:s.src||'Pegadas'}));
+    saveLib(); renderLib(); $('paste-box').classList.add('hide');
+    msg('songs-msg', `${lib.length} canciones cargadas ✅`, true);
   }catch(e){ msg('songs-msg','El texto no es una lista válida.'); }
 };
+$('btn-restore').onclick = () => { const n = addSongs(SONGS.map(s => ({...s, src:BASE}))); saveLib(); renderLib(); msg('songs-msg', `${n} canciones recuperadas ✅`, true); };
 $('btn-clear').onclick = () => {
-  if($('btn-clear').dataset.sure){ mine = []; saveMine(); renderMine(); delete $('btn-clear').dataset.sure; $('btn-clear').textContent = 'Borrar todas mis canciones'; }
-  else { $('btn-clear').dataset.sure = 1; $('btn-clear').textContent = '¿Seguro? Pulsa otra vez para borrar'; }
+  const b = $('btn-clear');
+  if(b.dataset.sure){
+    const del = new Set(visibleSongs().map(o => o.i));
+    lib = lib.filter((s,i) => !del.has(i)); previewing = null; pause();
+    saveLib(); renderLib(); delete b.dataset.sure; b.textContent = 'Borrar las canciones mostradas';
+    msg('songs-msg', `${del.size} canciones borradas`, true);
+  } else { b.dataset.sure = 1; b.textContent = `¿Seguro? Pulsa otra vez para borrar ${visibleSongs().length}`; }
 };
 // juego
 $('btn-play').onclick = doPlay;
