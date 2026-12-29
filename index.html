@@ -3426,7 +3426,7 @@ const REDIRECT = BASE_URL;
 /* ============================ RED (MQTT sobre WebSocket) ============================
    Servidores públicos gratuitos. El anfitrión publica el estado de la partida y los
    invitados solo envían su elección de jugador y su voto. */
-const BROKERS = QS.get('broker') ? [QS.get('broker')] : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const BROKERS = QS.get('broker') ? QS.get('broker').split(',') : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const enc = new TextEncoder(), dec = new TextDecoder();
 function mStr(s){ const b = enc.encode(s); const o = [b.length>>8, b.length&255]; for(const x of b) o.push(x); return o; }
 function mPacket(h, body){
@@ -3435,19 +3435,19 @@ function mPacket(h, body){
   const out = new Uint8Array(1+len.length+body.length); out[0] = h; out.set(len,1); out.set(body,1+len.length); return out;
 }
 class MqttNet {
-  constructor(onMsg, onStatus){ this.onMsg = onMsg; this.onStatus = onStatus; this.subs = []; this.queue = []; this.bi = 0; this.open = false; this.pid = 0; this.stopped = false; this.connect(); }
+  constructor(url, onMsg, onStatus){ this.url = url; this.onMsg = onMsg; this.onStatus = onStatus; this.subs = []; this.queue = []; this.open = false; this.pid = 0; this.stopped = false; this.connect(); }
   connect(){
     if(this.stopped) return;
-    let ws; const url = BROKERS[this.bi % BROKERS.length];
+    let ws; const url = this.url;
     try{ ws = new WebSocket(url, 'mqtt'); }catch(e){ this.retry(); return; }
     ws.binaryType = 'arraybuffer'; this.ws = ws; this.buf = new Uint8Array(0);
     const to = setTimeout(() => { if(!this.open){ try{ ws.close(); }catch(e){} } }, 6000);
     ws.onopen = () => { ws.send(mPacket(0x10, [...mStr('MQTT'), 4, 2, 0, 45, ...mStr('pt'+randStr(12))])); };
     ws.onmessage = e => this.onData(new Uint8Array(e.data));
-    ws.onclose = () => { clearTimeout(to); const was = this.open; this.open = false; clearInterval(this.ping); if(was) this.onStatus(false); else this.bi++; this.retry(); };
+    ws.onclose = () => { clearTimeout(to); const was = this.open; this.open = false; clearInterval(this.ping); if(was) this.onStatus(false); this.retry(); };
     ws.onerror = () => { try{ ws.close(); }catch(e){} };
   }
-  retry(){ if(!this.stopped) setTimeout(() => this.connect(), 1200); }
+  retry(){ if(!this.stopped) setTimeout(() => this.connect(), 2000); }
   onData(chunk){
     const b = new Uint8Array(this.buf.length + chunk.length); b.set(this.buf); b.set(chunk, this.buf.length); this.buf = b;
     while(this.buf.length >= 2){
@@ -3481,6 +3481,17 @@ class MqttNet {
   }
   stop(){ this.stopped = true; clearInterval(this.ping); try{ this.ws.close(); }catch(e){} }
 }
+// Se conecta a todos los servidores a la vez: si uno falla, los mensajes llegan por los otros
+class MultiNet {
+  constructor(onMsg, onStatus){
+    this.onStatus = onStatus; this.up = BROKERS.map(() => false);
+    this.nets = BROKERS.map((u,k) => new MqttNet(u, onMsg, on => { this.up[k] = on; this.onStatus(this.count()>0, this.count()); }));
+  }
+  count(){ return this.up.filter(Boolean).length; }
+  sub(t){ this.nets.forEach(n => n.sub(t)); }
+  pub(t, p, r){ this.nets.forEach(n => n.pub(t, p, r)); }
+  stop(){ this.nets.forEach(n => n.stop()); }
+}
 // Red local para pruebas en el mismo navegador (?net=bc)
 class BcNet {
   constructor(onMsg, onStatus){ this.onMsg = onMsg; this.subs = []; this.ch = new BroadcastChannel('perreo');
@@ -3490,7 +3501,8 @@ class BcNet {
   pub(t, p, retain){ this.ch.postMessage({t, p}); if(retain) localStorage.setItem('ret_'+t, p); }
   stop(){ this.ch.close(); }
 }
-const makeNet = (onMsg, onStatus) => NET_MODE==='bc' ? new BcNet(onMsg, onStatus) : new MqttNet(onMsg, onStatus);
+const makeNet = (onMsg, onStatus) => NET_MODE==='bc' ? new BcNet(onMsg, onStatus) : new MultiNet(onMsg, onStatus);
+let seqLast = 0; const nextSeq = () => (seqLast = Math.max(seqLast+1, Date.now()));
 const topic = (room, k) => `perreotl/v2/${room}/${k}`;
 let net = null, netOn = false;
 function setNetChip(on, txt){
@@ -3847,14 +3859,14 @@ let pubT = null;
 function hostNet(){
   if(net && net.room===game.room) return;
   if(net) net.stop();
-  net = makeNet(onHostMsg, on => { setNetChip(on, on ? `Sala ${game.room}` : 'Reconectando…'); if(on) pubState(); });
+  net = makeNet(onHostMsg, (on, k) => { setNetChip(on, on ? `Sala ${game.room}` : 'Reconectando…'); if(on) pubState(); });
   net.room = game.room;
   net.sub(topic(game.room,'g'));
   setNetChip(false, 'Conectando…');
 }
 function stateObj(){
   const g = game, pt = ptsOf(g.cfg);
-  const s = {v:2, ph:g.phase, r:g.round, n:g.phase==='lobby' ? Math.min(g.cfg.maxRounds, g.deck.length) : total(), pl:g.players, j:g.joined,
+  const s = {v:2, sq:nextSeq(), ph:g.phase, r:g.round, n:g.phase==='lobby' ? Math.min(g.cfg.maxRounds, g.deck.length) : total(), pl:g.players, j:g.joined,
     vt:g.players.map((_,i)=>!!(g.guesses && g.guesses[i])), hf:!!(g.cur && g.cur.f), y0:g.cfg.yMin, y1:g.cfg.yMax,
     sc:g.scores, ls:g.last||null, tg:g.cfg.target, pt, done:!!g.done,
     left: g.phase==='play' && playLeftUntil ? Math.max(0, playLeftUntil-Date.now()) : 0, dur:g.cfg.dur};
@@ -3862,9 +3874,11 @@ function stateObj(){
   return s;
 }
 function pubState(){ clearTimeout(pubT); pubT = setTimeout(() => { if(net && game) net.pub(topic(game.room,'s'), JSON.stringify(stateObj()), true); }, 80); }
+const cidSeq = {};
 function onHostMsg(t, txt){
   let m; try{ m = JSON.parse(txt); }catch(e){ return; }
   if(!game || !m || !m.cid) return;
+  if(m.s){ if(m.s <= (cidSeq[m.cid]||0)) return; cidSeq[m.cid] = m.s; }
   const n = game.players.length;
   if(m.k==='hello'){ pubState(); return; }
   if(m.k==='join'){
@@ -4096,13 +4110,15 @@ const cid = QS.get('cid') || LS.get('cid_'+ROOM_Q, null) || randStr(12); LS.set(
 let me = LS.get('me_'+ROOM_Q+'_'+cid, null);
 let sent = LS.get('sent_'+ROOM_Q+'_'+cid, {});   // ronda → voto enviado
 let editing = false, guessRound = null, retryT = null;
-const send = m => net && net.pub(topic(ROOM_Q,'g'), JSON.stringify({...m, cid}), false);
+const send = m => net && net.pub(topic(ROOM_Q,'g'), JSON.stringify({...m, cid, s:nextSeq()}), false);
+let stSeq = 0;
 
-net = makeNet((t, txt) => { try{ st = JSON.parse(txt); }catch(e){ return; } render(); },
+net = makeNet((t, txt) => { let x; try{ x = JSON.parse(txt); }catch(e){ return; } if(!x || (x.sq && x.sq <= stSeq)) return; stSeq = x.sq || stSeq; st = x; render(); },
   on => { setNetChip(on, on ? 'Conectado' : 'Reconectando…'); if(on){ send({k:'hello'}); if(me!=null) send({k:'join', i:me}); } });
 net.sub(topic(ROOM_Q,'s'));
 setNetChip(false, 'Conectando…');
 keepAwake();
+const helloT = setInterval(() => { if(st) clearInterval(helloT); else send({k:'hello'}); }, 3000);
 setTimeout(() => { if(!st) $('gjoinList').innerHTML = '<p class="mut">No encuentro la sala. Comprueba que el móvil principal tiene la partida abierta y que el código es correcto.</p>'; }, 10000);
 
 function wait(text, sub, opts={}){
